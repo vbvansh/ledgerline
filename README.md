@@ -1,3 +1,100 @@
+# Ledgerline: a voice AI agent that coaches you through your month on a call
+
+**Ledgerline talks with you on a call, records every money fact you mention through its tools, plans your
+next thirty days with deterministic code instead of letting the model do the maths, shows the plan on live
+cards as you talk, scores its own call when it ends, and remembers you when you call again.**
+
+## Try it without any API keys
+
+```bash
+git clone https://github.com/vbvansh/ledgerline.git
+cd ledgerline/frontend
+npm ci && npm run dev
+```
+
+Open **http://localhost:5173/?mock=1** (needs Node.js 22). Mock mode replays a scripted call through the
+real interface; the cards it shows were produced by the real money engine, and no model, voice service or
+call room is used.
+
+Live calls use your own keys (OpenAI, Daily, Deepgram, Cartesia). The mock demo needs none. With keys:
+`cp .env.example .env`, fill in the four keys, run `docker compose up --build` and open
+http://localhost:7860; [Set up](#1-set-up) has the details.
+
+## What it does, in plain words
+
+- You start a call in the browser, type your phone number and talk. It asks what money comes in and goes
+  out over the next thirty days.
+- Every amount and date you mention is written down by the software, not left to the AI's memory, and
+  appears on live cards while you speak. A corrected figure shows the old value struck through.
+- The plan is worked out by ordinary code: your lowest balance, when it happens, and what to pay first.
+  The AI explains the figures; it never calculates them.
+- It suggests two actions and what each does to your month, and can test changes such as "skip the gym" or
+  "salary five days late" before it advises.
+- When the call ends it scores itself, with three automatic checks and four questions put to an AI judge,
+  and shows the verdict on screen twenty seconds later.
+- It recognises you by phone number next time, and reads back what it remembers so you can confirm or
+  correct it before it plans with it.
+
+## Why it can be trusted
+
+| Common voice-bot failure | What Ledgerline does |
+|---|---|
+| Gets a sum wrong or makes up a number | The model never does arithmetic. A deterministic engine computes the month, and an automatic check flags any spoken figure that did not come from a tool result or from the caller. |
+| Says "I've noted that" without saving anything | Facts are saved only through six tools; a check confirms every "I've noted" is backed by a tool call and that the saved state matches what the caller said. |
+| Guesses when the caller is unclear | When the words and the filing disagree it asks; an impossible date such as "31 September" is refused, not adjusted. |
+| Plans before it has the whole picture | Every month view lists what has not come up yet, and a check flags a plan made before the month was established. |
+| Nobody can see what went wrong on a call | Every call is recorded with its transcript, each tool call and the verdict, and traced in Langfuse with a span per turn and per tool call. |
+| A prompt change quietly makes it worse | Sixteen scenarios with a simulated caller run against the real prompt and tools, every check replays over all saved recordings, and each call records the prompt version it ran on. |
+| Treats old information as current | Remembered facts are confirmed or corrected before they are used, and are not carried after 60 days. |
+
+## Proof
+
+Every figure here is recorded in this repository: the test gates in [Develop and test](#7-develop-and-test),
+the evaluations in [`evals/REPORT.md`](evals/REPORT.md).
+
+| Gate | Result |
+|---|---|
+| Offline test suite (`uv run pytest`) | 1249 passed; 38 more with a database |
+| Frontend tests (`npm run test`) | 420 passed, 47 files |
+| Browser journeys over the mock call | 23 passed |
+| Lint, formatting, import contracts | clean, 7 contracts |
+| Evaluation corpus | sixteen scenarios, 449 saved recordings |
+| Independent review by a different vendor's model | eighteen reviews, 91 findings, each verified and dispositioned |
+
+CI runs the tests on every push and needs no API keys. The agent redesign, measured on a real call scripted
+line for line from its recording, five runs before and five after
+([§10.13](evals/REPORT.md#1013-the-redesign-measured-on-the-owners-own-call--14-september)):
+
+| check | before | after |
+|---|---|---|
+| planned before a whole category was raised | 5 of 5 runs | 0 of 5 |
+| every spoken figure traceable | 60% | 100% |
+| every "I've noted X" backed by a tool call | 80% | 100% |
+| no decimal spoken aloud | 80% | 100% |
+
+The report records what did not work too. Two of those five after runs never reached a plan. On the
+latest re-run every run reached a final plan, and the figure check held at 80% on both scenarios: one run
+offered an invented example figure and one added two numbers itself, both named by run
+([§10.17](evals/REPORT.md#1017-the-coaching-frame-measured--14-september-evening)).
+
+## Who this is for
+
+Businesses that want a voice agent on their phone line or in their app: clinics, support lines, sales and
+booking. Personal finance is the demo domain; the architecture is what carries over. Whatever must be exact
+in your business (appointment times, prices, account details) goes in code, the model handles the
+conversation, and the same checks, traces and simulated-caller evals show whether a change helped or hurt.
+Ledgerline runs as a call in the browser; only one layer of its code deals with audio, so the conversation
+logic, tools and checks do not depend on how a call is connected.
+
+Co-built by [Atharva Deopujari](https://github.com/atharva-deopujari) and [Vansh Bhavsar](https://github.com/vbvansh).
+
+Want a voice agent like this for your business? Reach me on
+[LinkedIn](https://www.linkedin.com/in/vanshbhavsar/) or [X](https://x.com/vanshdot).
+
+---
+
+## For engineers
+
 # Ledgerline
 
 A voice coach for the next thirty days of one person's money. You talk; it records every fact through a
@@ -324,7 +421,7 @@ speaker.
 
 ## 8. How it was built
 
-One person owned every decision. The typing was done by AI coding sessions under a fixed division of
+Co-built by [Atharva Deopujari](https://github.com/atharva-deopujari) and [Vansh Bhavsar](https://github.com/vbvansh). The typing was done by AI coding sessions under a fixed division of
 labour: an orchestrator that verified and integrated, four worker sessions with one layer each and no
 rights over another's files, and the independent reviewer above. Test first throughout. Research against
 source before code ([`docs/research/`](docs/research/)); a **cut** when the review record showed forty of fifty-five
